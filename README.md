@@ -6,10 +6,6 @@ An AI-powered field-media intelligence and provenance platform that reconstructs
 
 https://github.com/user-attachments/assets/1d76af40-2a25-43b1-8381-adfab77889a0
 
-A narrated, captioned 4-minute walkthrough of the real running app: sign-in, Cloudinary upload, provenance badges,
-location inference, before/after pair review, manual dates, cited Q&A, reports, campaign cards and user management.
-Shown with real photos of a construction site at Santon, Isle of Man, by Richard Hoare, Glyn Baker and Gareth James (geograph.org.uk via Wikimedia Commons, CC BY-SA 2.0).
-
 ---
 
 ## Key Features
