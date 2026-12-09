@@ -7,7 +7,7 @@
   <meta name="description" content="Provenance-first evidence and media analysis platform.">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="logged-out">
   <div class="omarchy-container">
     <!-- Header & Brand Section -->
     <header class="omarchy-header header-centered">
@@ -55,8 +55,46 @@
       </div>
     </header>
 
+    <!-- Account bar -->
+    <div class="account-bar app-only">
+      <span>Signed in as <b id="whoami"></b><span id="adminBadge" class="meta-badge exif" hidden>admin</span></span>
+      <button class="btn-mini" onclick="toggleAccount()">Account</button>
+      <button class="btn-mini" onclick="logout()">Log out</button>
+    </div>
+
+    <!-- Login -->
+    <section id="loginView" class="panel-card login-card">
+      <div class="panel-title">Sign in</div>
+      <form onsubmit="event.preventDefault(); doLogin()" class="login-form">
+        <input id="lu" type="text" placeholder="Username" autocomplete="username" required>
+        <input id="lpw" type="password" placeholder="Password" autocomplete="current-password" required>
+        <button class="btn-primary" type="submit">Sign in</button>
+        <div id="loginMsg" class="login-msg"></div>
+      </form>
+    </section>
+
+    <!-- Account / user management -->
+    <section id="accountPanel" class="panel-card app-only" hidden>
+      <div class="panel-title">Account</div>
+      <form class="control-row" onsubmit="event.preventDefault(); changePw()">
+        <input id="pwCur" type="password" placeholder="Current password" autocomplete="current-password" required>
+        <input id="pwNew" type="password" placeholder="New password (min 10 chars)" autocomplete="new-password" minlength="10" required>
+        <button type="submit">Change password</button>
+      </form>
+      <div id="adminArea" hidden>
+        <div class="panel-title" style="margin-top:1rem;">Users</div>
+        <form class="control-row" onsubmit="event.preventDefault(); addUser()">
+          <input id="nuName" type="text" placeholder="Username" autocomplete="off" required>
+          <input id="nuPw" type="password" placeholder="Initial password (min 10)" autocomplete="new-password" minlength="10" required>
+          <label class="check"><input id="nuAdmin" type="checkbox"> admin</label>
+          <button class="btn-primary" type="submit">Add user</button>
+        </form>
+        <div id="userList" class="user-list"></div>
+      </div>
+    </section>
+
     <!-- Workspace & Project Management Card -->
-    <section class="panel-card">
+    <section class="panel-card app-only">
       <div class="panel-title">Project & Ingestion Workspace</div>
       <div class="control-row">
         <!-- Project Switcher & Creation -->
@@ -78,10 +116,10 @@
       <div class="control-row" style="margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--t-border-subtle);">
         <label for="f" class="file-upload-label">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-          Choose Images
+          Choose Media
           <span id="fileCountBadge" class="file-count-badge" style="display:none;">0 files selected</span>
         </label>
-        <input id="f" type="file" multiple accept="image/*" onchange="updateFileBadge()">
+        <input id="f" type="file" multiple accept="image/*,video/*" onchange="updateFileBadge()">
         <button class="btn-primary" onclick="up()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
           Upload
@@ -90,11 +128,11 @@
     </section>
 
     <!-- Query & Intelligence Actions -->
-    <section class="panel-card">
+    <section class="panel-card app-only">
       <div class="panel-title">Query & Analysis Pipeline</div>
       <div class="actions-toolbar">
         <div class="search-box">
-          <input id="q" type="text" placeholder="Search evidence, tags, or locations..." onkeydown="if(event.key==='Enter')se()">
+          <input id="q" type="text" placeholder="Search evidence, or type a question and press Ask..." onkeydown="if(event.key==='Enter')se()">
           <button onclick="se()">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             Search
@@ -104,12 +142,13 @@
         <div class="action-buttons">
           <button class="btn-accent" onclick="as()">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-            Ask: what changed?
+            Ask
           </button>
           <button onclick="rp()">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
             Report
           </button>
+          <button onclick="pdf()">PDF</button>
           <button onclick="cp()">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
             Campaign
@@ -119,7 +158,7 @@
     </section>
 
     <!-- Terminal Window Console Output (`#o`) -->
-    <section class="terminal-window">
+    <section class="terminal-window app-only">
       <div class="terminal-header">
         <div class="terminal-dots">
           <span class="dot dot-red"></span>
@@ -135,8 +174,14 @@
       <pre id="o"></pre>
     </section>
 
+    <!-- Before/After Review (human-in-the-loop) -->
+    <section class="panel-card app-only">
+      <div class="panel-title">Before / After Candidates <span id="pairCount" class="gallery-count-badge">0</span></div>
+      <div id="pairs" class="pairs-list"></div>
+    </section>
+
     <!-- Evidence Media Grid (`#g`) -->
-    <section>
+    <section class="app-only">
       <div class="gallery-section-header">
         <div class="gallery-section-title">
           <span>Project Evidence & Media</span>
@@ -153,190 +198,260 @@
   </div>
 
   <script>
-    const J = (u, o) => fetch(u, o).then(r => r.json());
-    const P = () => p.value;
-    const out = x => {
-      const outputElem = document.getElementById('o');
-      outputElem.textContent = typeof x === "string" ? x : JSON.stringify(x, null, 2);
-    };
+    // --- helpers -----------------------------------------------------------
+    const $ = id => document.getElementById(id);
+    const P = () => $('p').value;
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const out = x => { $('o').textContent = typeof x === 'string' ? x : JSON.stringify(x, null, 2); };
+    const PHASES = ["BASELINE", "SITE_PREPARATION", "FOUNDATION", "STRUCTURE", "WALLS", "ROOFING", "FINISHING", "COMPLETED", "UNKNOWN"];
+    let mediaById = {};
+
+    // fetch JSON; surfaces API errors instead of failing silently
+    async function J(u, o) {
+      const r = await fetch(u, o);
+      const body = await r.json().catch(() => ({}));
+      if (r.status === 401 && !u.startsWith('/api/login') && !u.startsWith('/api/me/password')) { showLogin(); throw new Error('Please sign in.'); }
+      if (!r.ok) throw new Error(typeof body.detail === 'string' ? body.detail : `${r.status} ${JSON.stringify(body.detail ?? r.statusText)}`);
+      return body;
+    }
+    const post = (u, data) => J(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
+    const run = fn => async (...a) => { try { await fn(...a); } catch (e) { out(`Error: ${e.message}`); } };
 
     function updateFileBadge() {
-      const fileBadge = document.getElementById('fileCountBadge');
-      if (f.files && f.files.length > 0) {
-        fileBadge.textContent = `${f.files.length} file${f.files.length > 1 ? 's' : ''} selected`;
-        fileBadge.style.display = 'inline-block';
-      } else {
-        fileBadge.style.display = 'none';
-      }
+      const b = $('fileCountBadge'), n = $('f').files.length;
+      b.textContent = `${n} file${n === 1 ? '' : 's'} selected`;
+      b.style.display = n ? 'inline-block' : 'none';
     }
-
-    function clearOutput() {
-      document.getElementById('o').textContent = '';
-    }
-
+    function clearOutput() { $('o').textContent = ''; }
     function copyOutput() {
-      const text = document.getElementById('o').textContent;
-      if (text) {
-        navigator.clipboard.writeText(text).then(() => {
-          const title = document.querySelector('.terminal-title');
-          const oldTitle = title.textContent;
-          title.textContent = 'Copied to clipboard!';
-          setTimeout(() => title.textContent = oldTitle, 1500);
-        });
-      }
+      const text = $('o').textContent;
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(() => {
+        const t = document.querySelector('.terminal-title'), old = t.textContent;
+        t.textContent = 'Copied to clipboard!'; setTimeout(() => t.textContent = old, 1500);
+      });
     }
 
-    // Theme Manager
-    const themeList = [
-      "tokyo-night", "catppuccin", "catppuccin-latte", "everforest", "gruvbox", 
-      "nord", "osaka-jade", "retro-82", "ristretto", "rose-pine", "solitude", 
-      "vantablack", "white", "flexoki-light", "lumon", "miasma", "last-horizon", 
-      "hackerman", "kanagawa", "ethereal", "lupine"
-    ];
-
+    // --- themes ------------------------------------------------------------
+    const themeList = ["tokyo-night", "catppuccin", "catppuccin-latte", "everforest", "gruvbox", "nord", "osaka-jade", "retro-82",
+      "ristretto", "rose-pine", "solitude", "vantablack", "white", "flexoki-light", "lumon", "miasma", "last-horizon",
+      "hackerman", "kanagawa", "ethereal", "lupine"];
     function setTheme(t) {
       document.documentElement.setAttribute('data-theme', t);
       localStorage.setItem('site-theme', t);
-      const select = document.getElementById('themeSelect');
-      if (select && select.value !== t) select.value = t;
+      if ($('themeSelect').value !== t) $('themeSelect').value = t;
     }
-
     function initTheme() {
-      const savedTheme = localStorage.getItem('site-theme');
-      if (savedTheme && themeList.includes(savedTheme)) {
-        setTheme(savedTheme);
-      } else {
-        setTheme('tokyo-night');
-      }
+      const saved = localStorage.getItem('site-theme');
+      setTheme(themeList.includes(saved) ? saved : 'tokyo-night');
     }
-
-    // Key shortcut 'T' to cycle themes
-    document.addEventListener('keydown', (e) => {
-      if (e.key.toLowerCase() === 't' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
-        const currentTheme = document.documentElement.getAttribute('data-theme') || 'tokyo-night';
-        const currentIndex = themeList.indexOf(currentTheme);
-        const nextTheme = themeList[(currentIndex + 1) % themeList.length];
-        setTheme(nextTheme);
+    document.addEventListener('keydown', e => {
+      if (e.key.toLowerCase() === 't' && !e.ctrlKey && !e.metaKey && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+        const cur = document.documentElement.getAttribute('data-theme') || 'tokyo-night';
+        setTheme(themeList[(themeList.indexOf(cur) + 1) % themeList.length]);
       }
     });
 
-    async function lp() {
+    // --- projects & upload -------------------------------------------------
+    const lp = run(async (select) => {
       const projects = await J('/api/projects');
-      p.innerHTML = projects.map(x => `<option value="${x.id}">${x.name}</option>`).join('');
-      if (P()) load();
-    }
+      const keep = select || P() || localStorage.getItem('project');
+      $('p').innerHTML = projects.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+      if (keep && projects.some(x => x.id === keep)) $('p').value = keep;
+      await load();
+    });
 
-    async function mk() {
-      if (!n.value.trim()) return;
-      await J('/api/projects', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: n.value.trim() })
-      });
-      n.value = '';
-      await lp();
-    }
+    const mk = run(async () => {
+      const name = $('n').value.trim();
+      if (!name) return;
+      const p = await post('/api/projects', { name });
+      $('n').value = '';
+      await lp(p.id);
+      out(`Created project "${name}".`);
+    });
 
-    async function up() {
-      if (!P() || !f.files.length) return;
-      out("Uploading media...");
-      const sg = await J(`/api/projects/${P()}/uploads/sign`, { method: 'POST' });
-      for (const x of f.files) {
-        const d = new FormData();
-        if (sg.configured) {
-          for (const [k, v] of Object.entries(sg.params)) d.append(k, v);
-          d.append('api_key', sg.api_key);
-          d.append('signature', sg.signature);
-          d.append('file', x);
-          const r = await (await fetch(sg.upload_url, { method: 'POST', body: d })).json();
-          await fetch(`/api/projects/${P()}/uploads/complete`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(r)
-          });
-        } else {
-          d.append('file', x);
-          await fetch(`/api/projects/${P()}/media`, { method: 'POST', body: d });
-        }
+    const up = run(async () => {
+      if (!P()) return out('Create or select a project first.');
+      const files = [...$('f').files];
+      if (!files.length) return out('Choose one or more files first.');
+      const sg = await post(`/api/projects/${P()}/uploads/sign`);
+      const log = [];
+      for (const [i, x] of files.entries()) {
+        out(`Uploading ${i + 1}/${files.length}: ${x.name}...\n` + log.join('\n'));
+        try {
+          const d = new FormData();
+          if (sg.configured) {
+            for (const [k, v] of Object.entries(sg.params)) d.append(k, v);
+            d.append('api_key', sg.api_key); d.append('signature', sg.signature); d.append('file', x);
+            const r = await (await fetch(sg.upload_url, { method: 'POST', body: d })).json();
+            if (r.error) throw new Error(`Cloudinary: ${r.error.message}`);
+            const res = await post(`/api/projects/${P()}/uploads/complete`, r);
+            log.push(`✓ ${x.name}${res.created ? '' : ' (already ingested)'}`);
+          } else {
+            if (!x.type.startsWith('image/')) throw new Error('videos need Cloudinary configured');
+            d.append('file', x);
+            const res = await J(`/api/projects/${P()}/media`, { method: 'POST', body: d });
+            log.push(`✓ ${x.name} — capture time: ${res.captured_at || 'UNKNOWN'}${res.created ? '' : ' (duplicate, skipped)'}`);
+          }
+        } catch (e) { log.push(`✗ ${x.name}: ${e.message}`); }
       }
-      f.value = '';
-      updateFileBadge();
-      load();
-    }
+      $('f').value = ''; updateFileBadge();
+      await load();
+      out(`Upload finished.\n${log.join('\n')}`);
+    });
 
-    async function cp() {
-      if (!P()) return;
-      out("Fetching campaign data...");
-      out(await J(`/api/projects/${P()}/campaign`));
-    }
-
+    // --- views ---------------------------------------------------------------
     async function load() {
+      localStorage.setItem('project', P() || '');
       if (!P()) {
-        g.innerHTML = '';
-        document.getElementById('galleryCount').textContent = '0 items';
+        $('g').innerHTML = ''; $('pairs').innerHTML = ''; $('galleryCount').textContent = '0 items'; $('pairCount').textContent = '0';
         return;
       }
-      const media = await J(`/api/projects/${P()}/media`);
-      document.getElementById('galleryCount').textContent = `${media.length} item${media.length === 1 ? '' : 's'}`;
-      
-      g.innerHTML = media.map(x => {
-        const isExifTime = x.captured_at_source === 'EXIF';
-        const isExifGps = x.location_source === 'EXIF';
-        const dateText = x.captured_at ? new Date(x.captured_at).toLocaleString() : 'UNKNOWN DATE';
-        
-        return `
-          <div class="media-card">
-            <div class="media-thumb-wrapper">
-              <img src="${x.safe_thumb_url}" alt="Evidence media item" loading="lazy">
+      const [media, pairs] = await Promise.all([J(`/api/projects/${P()}/media`), J(`/api/projects/${P()}/pairs`)]);
+      mediaById = Object.fromEntries(media.map(m => [m.id, m]));
+      $('galleryCount').textContent = `${media.length} item${media.length === 1 ? '' : 's'}`;
+      $('g').innerHTML = media.map(card).join('');
+      renderPairs(pairs);
+    }
+
+    function card(x) {
+      const time = x.captured_at ? new Date(x.captured_at).toLocaleString() : 'UNKNOWN DATE';
+      const timeCls = x.captured_at_source === 'EXIF' ? 'exif' : x.captured_at_source === 'USER' ? 'gps' : 'unknown';
+      const gpsCls = x.location_source === 'EXIF' ? 'gps' : 'unknown';
+      const opts = PHASES.map(p => `<option ${p === x.stage ? 'selected' : ''}>${p}</option>`).join('');
+      return `
+        <div class="media-card">
+          <div class="media-thumb-wrapper">
+            <img src="${esc(x.safe_thumb_url)}" alt="${esc(x.summary || 'Evidence media item')}" loading="lazy">
+          </div>
+          <div class="media-meta-body">
+            <div class="meta-row" title="${esc(x.filename)}">
+              <span class="meta-badge ${timeCls}">Time: ${esc(x.captured_at_source)}</span>
+              <span style="font-size:0.72rem;">${esc(time)}</span>
             </div>
-            <div class="media-meta-body">
-              <div class="meta-row">
-                <span class="meta-badge ${isExifTime ? 'exif' : 'unknown'}">
-                  ${isExifTime ? 'EXIF Time' : 'Time Unknown'}
-                </span>
-                <span style="font-size:0.75rem;">${dateText}</span>
-              </div>
-              <div class="meta-row" style="margin-top:0.2rem;">
-                <span class="meta-badge ${isExifGps ? 'gps' : 'unknown'}">
-                  GPS: ${x.location_source}
-                </span>
-                <span style="font-size:0.7rem; color:var(--t-text-muted); text-overflow:ellipsis; overflow:hidden; max-width:120px;">
-                  ID: ${x.id ? x.id.substring(0,8) : ''}
-                </span>
-              </div>
+            <div class="meta-row">
+              <span class="meta-badge ${gpsCls}">GPS: ${esc(x.location_source)}</span>
+              <span class="media-id">${esc(x.id.substring(0, 8))}${x.status === 'AI_FAILED' ? ' · AI failed' : ''}</span>
+            </div>
+            <div class="meta-row">
+              <select class="stage-select" title="Project stage (source: ${esc(x.stage_source)})" onchange="setPhase('${esc(x.id)}', this.value)">${opts}</select>
+              <span class="meta-badge unknown">${esc(x.stage_source)}</span>
+            </div>
+            ${x.summary ? `<div class="media-summary">${esc(x.summary)}</div>` : ''}
+            <div class="meta-row">
+              <button class="btn-mini" onclick="setDate('${esc(x.id)}')">Set date</button>
+              <span></span>
             </div>
           </div>
-        `;
-      }).join('');
-
-      out(await J(`/api/projects/${P()}/timeline`));
+        </div>`;
     }
 
-    async function se() {
+    function renderPairs(pairs) {
+      const live = pairs.filter(p => p.status !== 'rejected');
+      $('pairCount').textContent = String(live.length);
+      if (!pairs.length) {
+        $('pairs').innerHTML = '<div class="empty-note">No candidate pairs yet. Pairs need two dated media of the same site.</div>';
+        return;
+      }
+      const thumb = id => mediaById[id] ? `<img src="${esc(mediaById[id].safe_thumb_url)}" alt="">` : '';
+      const date = id => esc((mediaById[id]?.captured_at || '').slice(0, 10));
+      $('pairs').innerHTML = pairs.map(p => `
+        <div class="pair-card status-${esc(p.status)}">
+          <div class="pair-images">
+            <figure>${thumb(p.before_id)}<figcaption>Before · ${date(p.before_id)}</figcaption></figure>
+            <figure>${thumb(p.after_id)}<figcaption>After · ${date(p.after_id)}</figcaption></figure>
+          </div>
+          <div class="meta-row pair-meta">
+            <span class="meta-badge ${p.status === 'verified' ? 'exif' : 'unknown'}">${esc(p.status)}</span>
+            <span>score ${Number(p.confidence).toFixed(2)}</span>
+          </div>
+          ${p.changes ? `<div class="media-summary">AI (advisory): ${esc(p.changes.summary)}${p.changes.same_site ? '' : ' — may NOT be the same site'}</div>` : ''}
+          <div class="pair-actions">
+            <button class="btn-mini" onclick="reviewPair('${esc(p.id)}','verified')">Verify</button>
+            <button class="btn-mini" onclick="reviewPair('${esc(p.id)}','rejected')">Reject</button>
+            <button class="btn-mini" onclick="aiCheck('${esc(p.id)}')">AI check</button>
+          </div>
+        </div>`).join('');
+    }
+
+    // --- human-in-the-loop actions -----------------------------------------
+    const reviewPair = run(async (id, status) => { await post(`/api/pairs/${id}/review`, { status }); await load(); out(`Pair marked ${status}.`); });
+    const aiCheck = run(async id => { out('Asking the vision model to compare the pair...'); out(await post(`/api/pairs/${id}/verify`)); await load(); });
+    const setPhase = run(async (id, phase) => { await post(`/api/media/${id}/phase`, { phase, reason: 'set in UI' }); await load(); out(`Stage set to ${phase} (USER).`); });
+    const setDate = run(async id => {
+      const v = prompt('Capture date/time (ISO-8601, e.g. 2024-05-01T10:00:00). This is recorded as USER-provided, not EXIF.');
+      if (!v) return;
+      const reason = prompt('Reason / source for this date (kept in the audit log):') || null;
+      await post(`/api/media/${id}/capture`, { captured_at: v.trim(), reason });
+      await load(); out('Capture date saved; before/after pairs re-evaluated.');
+    });
+
+    // --- query & reports -----------------------------------------------------
+    const se = run(async () => {
       if (!P()) return;
-      out(`Searching project for "${q.value}"...`);
-      out(await J(`/api/projects/${P()}/search?q=${encodeURIComponent(q.value)}`));
-    }
-
-    async function as() {
+      if (!$('q').value.trim()) return out('Type something to search for.');
+      out(`Searching project for "${$('q').value}"...`);
+      const r = await J(`/api/projects/${P()}/search?q=${encodeURIComponent($('q').value)}`);
+      out(r.length ? r.map(m => `[MEDIA:${m.id}] ${m.filename} · ${m.stage} · ${m.summary || ''}`).join('\n') : 'No matches.');
+    });
+    const as = run(async () => {
       if (!P()) return;
-      out("Analyzing project timeline...");
-      out(await J(`/api/projects/${P()}/ask`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: 'what changed?' })
-      }));
-    }
-
-    async function rp() {
+      const question = $('q').value.trim() || 'What changed over the course of the project?';
+      out(`Asking: ${question}`);
+      const r = await post(`/api/projects/${P()}/ask`, { question });
+      out(`Q: ${question}\n\n${r.answer}\n\nCitations (${r.source}): ${r.citations.join(', ') || 'none'}`);
+    });
+    const rp = run(async () => { if (!P()) return; out('Generating provenance report...'); out((await post(`/api/projects/${P()}/report`)).markdown); });
+    const cp = run(async () => {
       if (!P()) return;
-      out("Generating provenance report...");
-      const res = await J(`/api/projects/${P()}/report`, { method: 'POST' });
-      out(res.markdown);
+      out('Fetching campaign cards...');
+      const r = await J(`/api/projects/${P()}/campaign`);
+      out(r.length ? r : 'No campaign cards: verify at least one before/after pair (Cloudinary assets only).');
+    });
+    function pdf() { if (P()) window.open(`/api/projects/${P()}/report.pdf`, '_blank'); }
+
+    // --- login & accounts ------------------------------------------------------
+    let me = null;
+    function showLogin(msg) {
+      me = null; document.body.classList.add('logged-out');
+      $('loginMsg').textContent = msg || ''; setTimeout(() => $('lu').focus(), 0);
     }
+    function showApp(u) {
+      me = u; document.body.classList.remove('logged-out');
+      $('whoami').textContent = u.username; $('adminBadge').hidden = !u.is_admin; $('adminArea').hidden = !u.is_admin;
+    }
+    async function doLogin() {
+      try {
+        const u = await post('/api/login', { username: $('lu').value.trim(), password: $('lpw').value });
+        $('lpw').value = ''; showApp(u); await lp();
+      } catch (e) { $('loginMsg').textContent = e.message; }
+    }
+    const logout = run(async () => { await post('/api/logout'); $('accountPanel').hidden = true; clearOutput(); showLogin('Signed out.'); });
+    function toggleAccount() { $('accountPanel').hidden = !$('accountPanel').hidden; if (!$('accountPanel').hidden && me?.is_admin) loadUsers(); }
+    const changePw = run(async () => {
+      await post('/api/me/password', { current: $('pwCur').value, new: $('pwNew').value });
+      $('pwCur').value = $('pwNew').value = ''; showLogin('Password changed. Sign in with the new password.');
+    });
+    const loadUsers = run(async () => {
+      const users = await J('/api/users');
+      $('userList').innerHTML = users.map(u => `
+        <div class="user-row"><span>${esc(u.username)}${u.is_admin ? ' <span class="meta-badge exif">admin</span>' : ''}</span>
+        ${u.username === me.username ? '<span class="media-id">you</span>' : `<button class="btn-mini" onclick="delUser('${esc(u.username)}')">Remove</button>`}</div>`).join('');
+    });
+    const addUser = run(async () => {
+      const u = await post('/api/users', { username: $('nuName').value.trim(), password: $('nuPw').value, is_admin: $('nuAdmin').checked });
+      $('nuName').value = $('nuPw').value = ''; $('nuAdmin').checked = false; await loadUsers(); out(`User "${u.username}" created. Share the password with them privately.`);
+    });
+    const delUser = run(async name => {
+      if (!confirm(`Remove user "${name}"? Their past actions stay in the audit log.`)) return;
+      await J(`/api/users/${encodeURIComponent(name)}`, { method: 'DELETE' }); await loadUsers();
+    });
 
     initTheme();
-    lp();
+    (async () => {
+      try { showApp(await J('/api/me')); await lp(); } catch { /* showLogin() already ran */ }
+    })();
   </script>
+
 </body>
 </html>

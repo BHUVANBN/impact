@@ -6,8 +6,13 @@ from fastapi.testclient import TestClient
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     for k in ("CLOUD_NAME", "API_KEY", "API_SECRET", "NOTIFICATION_URL", "AUTO_TAGGING"): monkeypatch.delenv("CLOUDINARY_" + k, raising=False)
+    for k in ("AI_API_KEY", "GEMINI_API_KEY", "ANTHROPIC_API_KEY", "AI_VISION_MODEL"): monkeypatch.delenv(k, raising=False)   # never hit a real model
+    monkeypatch.setenv("ADMIN_USERNAME", "admin"); monkeypatch.setenv("ADMIN_PASSWORD", "admin-pass-123")
+    monkeypatch.delenv("SESSION_SECRET", raising=False)
     from app.main import app
-    return TestClient(app)
+    c = TestClient(app)
+    assert c.post("/api/login", json={"username": "admin", "password": "admin-pass-123"}).status_code == 200
+    return c
 
 def img(color, when=None, gps=None, block=False):
     im = Image.new("RGB", (64, 64), color)
@@ -117,3 +122,101 @@ def test_video_keyframe_and_complete_fallback(cld):
     p = payload(pid, "clip"); p.update(resource_type="video", format="mp4", secure_url=f"https://res.cloudinary.com/demo/video/upload/v1/impact/{pid}/clip.mp4")
     assert cld.post(f"/api/projects/{pid}/uploads/complete", json=p).status_code == 201
     assert "so_1" in cld.get(f"/api/projects/{pid}/media").json()[0]["thumb_url"] and ".jpg" in cld.get(f"/api/projects/{pid}/media").json()[0]["thumb_url"]
+
+def test_cloud_media_file_redirects_and_foreign_complete_rejected(cld):
+    pid = cld.post("/api/projects", json={"name": "x"}).json()["id"]
+    mid = hook(cld, payload(pid, "one")).json()["media_id"]
+    r = cld.get(f"/api/media/{mid}/file", follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"].startswith("https://res.cloudinary.com/demo/")
+    bad = payload(pid, "evil"); bad["secure_url"] = "http://169.254.169.254/latest/meta-data.jpg"
+    assert cld.post(f"/api/projects/{pid}/uploads/complete", json=bad).status_code == 400
+
+def test_campaign_is_idempotent(cld):
+    pid = cld.post("/api/projects", json={"name": "x"}).json()["id"]
+    hook(cld, payload(pid, "before", "2024:03:15 08:30:00")); hook(cld, payload(pid, "after", "2024:08:12 16:20:00"))
+    cld.post(f"/api/pairs/{cld.get(f'/api/projects/{pid}/pairs').json()[0]['id']}/review", json={"status": "verified"})
+    cld.get(f"/api/projects/{pid}/campaign"); cld.get(f"/api/projects/{pid}/campaign")
+    assert len(cld.get(f"/api/projects/{pid}/derived").json()) == 2
+
+# ---------- local-mode corrections ----------
+def test_duplicate_upload_and_missing_project_writes_nothing(client, tmp_path):
+    pid = client.post("/api/projects", json={"name": "x"}).json()["id"]
+    f = img((10, 200, 10), "2024:03:15 08:30:00", True)
+    assert up(client, pid, f).json()["created"] is True and up(client, pid, f).json()["created"] is False
+    assert len(client.get(f"/api/projects/{pid}/media").json()) == 1
+    before = set((tmp_path / "uploads").iterdir()); assert up(client, "nope", img((1, 2, 3))).status_code == 404
+    assert set((tmp_path / "uploads").iterdir()) == before
+
+def test_user_date_creates_pair_and_phase_validated(client):
+    pid = client.post("/api/projects", json={"name": "x"}).json()["id"]
+    up(client, pid, img((10, 200, 10), "2024:03:15 08:30:00", True))
+    u = up(client, pid, img((10, 200, 10), None, True, block=True)).json()
+    assert client.get(f"/api/projects/{pid}/pairs").json() == []
+    r = client.post(f"/api/media/{u['id']}/capture", json={"captured_at": "2024-08-12T16:20:00+05:30"}).json()
+    assert r["captured_at"] == "2024-08-12T10:50:00"                          # normalised to UTC for correct ordering
+    prs = client.get(f"/api/projects/{pid}/pairs").json(); assert len(prs) == 1 and prs[0]["after_id"] == u["id"]
+    assert client.post(f"/api/media/{u['id']}/phase", json={"phase": "nonsense"}).status_code == 400
+    assert client.post(f"/api/media/{u['id']}/phase", json={"phase": "roofing"}).status_code == 200
+
+# ---------- AI layer (stubbed: no network) ----------
+@pytest.fixture
+def fake_ai(client, monkeypatch):
+    monkeypatch.setenv("AI_API_KEY", "test")
+    from app import ai, main
+    def call(content, tool, cls):
+        if cls is ai.Analysis: return {"summary": "Concrete walls rising", "project_stage": "WALLS"}
+        if cls is ai.Change: return {"comparable": True, "same_site": True, "changes": ["walls added"], "summary": "walls added"}
+        ids = [ln.split("]")[0].removeprefix("[MEDIA:") for ln in content[0]["text"].splitlines() if ln.startswith("[MEDIA:")]
+        return {"answer": f"Walls went up between [MEDIA:{ids[0]}] and [MEDIA:{ids[-1]}].", "citations": [f"MEDIA:{ids[0]}", f"[MEDIA:{ids[-1]}]"]}
+    monkeypatch.setattr(ai, "call", call); return client
+
+def test_ai_enriches_local_uploads_and_never_overrides_review(fake_ai):
+    c = fake_ai; pid = c.post("/api/projects", json={"name": "x"}).json()["id"]
+    up(c, pid, img((10, 200, 10), "2024:03:15 08:30:00", True)); up(c, pid, img((10, 200, 10), "2024:08:12 16:20:00", True, block=True))
+    m = c.get(f"/api/projects/{pid}/media").json()
+    assert all(x["stage"] == "WALLS" and x["stage_source"] == "AI_ESTIMATE" and x["analysis"] for x in m)
+    p = c.get(f"/api/projects/{pid}/pairs").json()[0]
+    c.post(f"/api/pairs/{p['id']}/review", json={"status": "verified"})
+    assert c.post(f"/api/pairs/{p['id']}/verify").json()["same_site"] is True
+    p = c.get(f"/api/projects/{pid}/pairs").json()[0]
+    assert p["status"] == "verified" and p["changes"]["changes"] == ["walls added"]   # AI is advisory
+    a = c.post(f"/api/projects/{pid}/ask", json={"question": "what changed?"}).json()
+    assert a["source"] == "ai" and set(a["citations"]) <= {x["id"] for x in m}           # "MEDIA:" prefixes normalised
+    assert "walls added" in c.post(f"/api/projects/{pid}/report").json()["markdown"]
+
+# ---------- login ----------
+def test_api_requires_login(client):
+    from app.main import app
+    anon = TestClient(app)
+    assert anon.get("/api/projects").status_code == 401
+    assert anon.get("/").status_code == 200                                   # login page itself is public
+    assert anon.post("/api/login", json={"username": "admin", "password": "wrong-password"}).status_code == 401
+    assert anon.post("/api/login", json={"username": "ghost", "password": "whatever-123"}).status_code == 401
+    anon.cookies.set("impact_session", "admin.9999999999.forged"); assert anon.get("/api/me").status_code == 401
+    client.post("/api/logout"); assert client.get("/api/projects").status_code == 401
+
+def test_users_roles_and_password_change(client):
+    from app.main import app
+    assert client.post("/api/users", json={"username": "field1", "password": "short"}).status_code == 400
+    assert client.post("/api/users", json={"username": "field1", "password": "field-pass-123"}).status_code == 201
+    assert client.post("/api/users", json={"username": "field1", "password": "field-pass-123"}).status_code == 409
+    u = TestClient(app); u.post("/api/login", json={"username": "field1", "password": "field-pass-123"})
+    assert u.get("/api/me").json() == {"username": "field1", "is_admin": False}
+    assert u.get("/api/users").status_code == 403 and u.post("/api/users", json={"username": "x2", "password": "x-pass-12345"}).status_code == 403
+    pid = u.post("/api/projects", json={"name": "p"}).json()["id"]
+    up(u, pid, img((10, 200, 10), "2024:03:15 08:30:00", True)); up(u, pid, img((10, 200, 10), "2024:08:12 16:20:00", True, block=True))
+    pr = u.get(f"/api/projects/{pid}/pairs").json()[0]; u.post(f"/api/pairs/{pr['id']}/review", json={"status": "verified"})
+    import sqlite3, os
+    db = sqlite3.connect(os.path.join(os.environ["DATA_DIR"], "app.db"))
+    assert db.execute("SELECT actor FROM audit WHERE action='pair_review'").fetchone()[0] == "field1"   # who verified it
+    assert u.post("/api/me/password", json={"current": "field-pass-123", "new": "field-pass-456"}).status_code == 200
+    assert u.get("/api/me").status_code == 401                                 # old sessions invalidated
+    assert client.post("/api/me/password", json={"current": "admin-pass-123", "new": "admin-pass-456"}).status_code == 400
+    assert client.delete("/api/users/admin").status_code == 400 and client.delete("/api/users/field1").status_code == 200
+
+def test_login_throttled(client):
+    from app.main import app
+    anon = TestClient(app)
+    for _ in range(10): anon.post("/api/login", json={"username": "admin", "password": "nope-nope-nope"})
+    assert anon.post("/api/login", json={"username": "admin", "password": "admin-pass-123"}).status_code == 429
+    from app import auth; auth.clear_failures("admin")

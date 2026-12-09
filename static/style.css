@@ -201,6 +201,7 @@ body {
 
 /* Form Controls: Inputs, Selects, Buttons */
 input[type="text"],
+input[type="password"],
 select {
   background-color: var(--t-field-bg, var(--t-bg-deep));
   color: var(--t-text);
@@ -215,6 +216,7 @@ select {
 }
 
 input[type="text"]:focus,
+input[type="password"]:focus,
 select:focus {
   border-color: var(--t-brand);
   box-shadow: 0 0 0 2px var(--t-brand-soft);
@@ -568,3 +570,74 @@ pre#o:empty::before {
     align-items: stretch;
   }
 }
+
+/* Media card extras */
+.media-id { font-size: 0.7rem; color: var(--t-text-muted); }
+.media-summary {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  color: var(--t-text-secondary);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.stage-select {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  padding: 0.15rem 0.3rem;
+  background: var(--t-bg-deep);
+  color: var(--t-text);
+  border: 1px solid var(--t-border-subtle);
+  border-radius: 4px;
+}
+
+/* Before / after review */
+.pairs-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1rem;
+}
+.pairs-list:empty::after {
+  content: "No candidate pairs yet. Pairs need two dated media of the same site.";
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--t-text-muted);
+}
+.empty-note { font-family: var(--font-mono); font-size: 0.8rem; color: var(--t-text-muted); }
+.pair-card {
+  border: 1px solid var(--t-border-subtle);
+  border-radius: 8px;
+  padding: 0.75rem;
+  background: var(--t-bg-deep);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+.pair-card.status-verified { border-color: var(--t-brand); }
+.pair-card.status-rejected { opacity: 0.5; }
+.pair-images { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.pair-images figure { margin: 0; }
+.pair-images img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; background: var(--t-surface); }
+.pair-images figcaption { color: var(--t-text-muted); font-size: 0.7rem; margin-top: 0.2rem; }
+.pair-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+/* Login & accounts */
+body.logged-out .app-only { display: none !important; }
+body:not(.logged-out) #loginView { display: none; }
+.login-card { max-width: 380px; margin: 2rem auto; }
+.login-form { display: flex; flex-direction: column; gap: 0.6rem; }
+.login-msg { min-height: 1.2em; font-family: var(--font-mono); font-size: 0.78rem; color: var(--t-text-muted); }
+.account-bar {
+  display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem;
+  font-family: var(--font-mono); font-size: 0.78rem; color: var(--t-text-secondary); margin-bottom: 1rem;
+}
+.account-bar .meta-badge { margin-left: 0.4rem; }
+.check { display: inline-flex; align-items: center; gap: 0.3rem; font-family: var(--font-mono); font-size: 0.78rem; color: var(--t-text-secondary); }
+.user-list { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.75rem; font-family: var(--font-mono); font-size: 0.8rem; }
+.user-row { display: flex; justify-content: space-between; align-items: center; padding: 0.35rem 0.5rem; border: 1px solid var(--t-border-subtle); border-radius: 6px; }

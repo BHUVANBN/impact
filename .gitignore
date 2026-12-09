@@ -30,4 +30,4 @@ Thumbs.db
 .idea/
 
 # Scratch & Temporary Logs
-*.log
+*.logdata/session.key
